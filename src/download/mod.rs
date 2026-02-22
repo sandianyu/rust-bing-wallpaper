@@ -1,0 +1,60 @@
+use anyhow::{Context, Result};
+use reqwest;
+use reqwest::Client;
+use std::fs::File;
+use std::io::Write;
+
+use crate::utils::path;
+use crate::utils::url::get_id_from_url;
+
+pub async fn download_image(client: Client, url: &str, filename: &str) -> Result<()> {
+    match client.get(url).send().await?.bytes().await {
+        Ok(response_bytes) => {
+            let save_path = path::absolute_dir_path("images", Some(filename)).unwrap();
+
+            if let Some(parent) = save_path.parent() {
+                tokio::fs::create_dir_all(parent)
+                    .await
+                    .with_context(|| format!("创建目录失败：{}", parent.display()))?;
+            }
+
+            let mut file = File::create(&save_path)
+                .with_context(|| format!("创建文件失败：{}", save_path.display()))?;
+
+            file.write_all(&response_bytes)
+                .with_context(|| format!("写入文件字节失败：{}", save_path.display()))?;
+
+            println!("下载成功：{}", filename);
+        }
+        Err(_e) => {
+            print!("{}", format!("获取图片失败：{}", &url))
+        }
+    }
+
+    Ok(())
+}
+
+pub async fn download_images(urls: Vec<String>) -> Result<()> {
+    let client = Client::new();
+
+    let mut tasks = Vec::new();
+
+    for url in urls {
+        let client_clone = client.clone();
+        let img_id = get_id_from_url(&url).unwrap();
+
+        let task: tokio::task::JoinHandle<()> = tokio::task::spawn(async move {
+            download_image(client_clone, &url.to_string(), &img_id)
+                .await
+                .unwrap()
+        });
+
+        tasks.push(task);
+    }
+
+    for task in tasks {
+        task.await.unwrap()
+    }
+
+    Ok(())
+}
