@@ -5,17 +5,9 @@ use crate::utils::{
 };
 use anyhow::Result;
 use chrono::prelude::*;
+use futures::stream::{self, StreamExt};
 use reqwest;
-use reqwest::Error as ReqwestError;
 use scraper::{Html, Selector};
-use thiserror::Error;
-
-// 自定义错误类型，统一处理爬虫中的各种错误
-#[derive(Error, Debug)]
-pub enum SpiderError {
-    #[error("网络请求错误: {0}")]
-    RequestError(#[from] ReqwestError),
-}
 
 // 生成每月bing的index url
 pub fn get_paper_index_url(year: &i32, month: &i32) -> String {
@@ -28,11 +20,9 @@ pub fn get_paper_index_url(year: &i32, month: &i32) -> String {
 }
 
 // 爬取每月index页面的所有图片
-pub async fn get_all_images_of_index_url(
-    year: &i32,
-    month: &i32,
-) -> Result<Vec<String>, SpiderError> {
+pub async fn get_all_images_of_index_url(year: &i32, month: &i32) -> Result<Vec<String>> {
     let index_url: String = get_paper_index_url(year, month);
+
     let response: reqwest::Response = reqwest::get(index_url).await?;
 
     let mut all_links: Vec<String> = Vec::new();
@@ -50,45 +40,56 @@ pub async fn get_all_images_of_index_url(
     Ok(all_links)
 }
 
-pub async fn get_all_images() -> Result<Vec<String>, SpiderError> {
-    let start_year_and_month = read_json::read_start_year_and_month().unwrap();
-
-    let mut year = start_year_and_month.year;
-    let mut month = start_year_and_month.month;
+pub async fn get_all_images() -> Result<Vec<String>> {
+    let start = read_json::read_start_year_and_month()?;
 
     let now = Local::now();
     let now_year = now.year();
-    let now_month = now.month();
+    let now_month = now.month() as i32;
 
-    let mut img_links: Vec<String> = Vec::new();
+    let mut date_pairs = Vec::new();
 
-    while year <= now_year {
-        month = 1;
+    let mut year = start.year;
+    let mut month = start.month;
 
-        if year > now_year {
+    loop {
+        if year > now_year || (year == now_year && month > now_month) {
             break;
         }
 
-        while month <= 12 {
-            if year == now_year && month == now_month as i32 {
-                break;
-            }
+        date_pairs.push((year, month));
 
-            let mut links = get_all_images_of_index_url(&year, &month).await.unwrap();
-
-            img_links.append(&mut links);
-
-            month = month + 1;
+        if month == 12 {
+            year += 1;
+            month = 1;
+        } else {
+            month += 1;
         }
-
-        year = year + 1;
     }
 
-    Ok(img_links)
+    let img_links: Vec<Vec<String>> = stream::iter(date_pairs)
+        .map(|(year, month)| async move {
+            let result = get_all_images_of_index_url(&year, &month).await;
+
+            match result {
+                Ok(res) => res,
+                Err(_e) => Vec::new(),
+            }
+        })
+        .buffer_unordered(10)
+        .collect::<Vec<Vec<String>>>()
+        .await;
+
+    let mut all_links = Vec::new();
+    for links in img_links {
+        all_links.extend(links);
+    }
+
+    Ok(all_links)
 }
 
 // 下载https://bing.wdbyte.com里的壁纸
-pub async fn download_wdbyte_images() {
+pub async fn download_byte_images() {
     let downloaded_files = read_files_in_dir(absolute_dir_path("images", None).unwrap()).unwrap();
     let img_links = get_all_images().await.unwrap();
 

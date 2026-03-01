@@ -1,5 +1,3 @@
-mod json;
-
 use crate::download::download_images;
 use crate::utils::{
     path::absolute_dir_path, read_all_files::read_files_in_dir, url::get_id_from_url,
@@ -51,12 +49,14 @@ pub fn get_url(page: &i32, limit: &i32) -> String {
 }
 
 pub async fn get_all_images() -> Result<ImageResult> {
-    let mut page = json::read_page().unwrap_or_else(|_e: anyhow::Error| 1);
+    let mut page = 1;
     let limit = 100;
     let mut img_links: Vec<String> = Vec::new();
 
     loop {
         let url: String = get_url(&page, &limit);
+
+        println!("读取第 {} 页", page);
 
         match reqwest::get(&url).await {
             Ok(response) => {
@@ -77,7 +77,7 @@ pub async fn get_all_images() -> Result<ImageResult> {
                 page = page + 1;
             }
             Err(e) => {
-                println!("读取bimg第 {} 错误：{}", page, e);
+                println!("读取第 {} 页错误：{}", page, e);
             }
         }
     }
@@ -100,7 +100,9 @@ pub async fn download_bimg() {
     let img_links = img_result.links;
 
     for link in img_links {
-        let img_id = get_id_from_url(&link).unwrap_or_default();
+        let replaced_link = link.replace("https://bing.com", "https://cn.bing.com");
+
+        let img_id = get_id_from_url(&replaced_link).unwrap_or_default();
 
         if img_id.is_empty() {
             continue;
@@ -109,13 +111,11 @@ pub async fn download_bimg() {
         if downloaded_files.contains(&img_id) {
             continue;
         } else {
-            un_downloaded_links.push(link);
+            un_downloaded_links.push(replaced_link);
         }
     }
 
     download_images(un_downloaded_links).await.unwrap();
-
-    json::write_page(&img_result.page).unwrap();
 
     ()
 }

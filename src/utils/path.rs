@@ -1,9 +1,7 @@
+use anyhow::Result;
 use std::{env, path::PathBuf};
 
-pub fn absolute_dir_path(
-    dir_path: &str,
-    filename: Option<&str>,
-) -> Result<PathBuf, Box<dyn std::error::Error>> {
+pub fn absolute_dir_path(dir_path: &str, filename: Option<&str>) -> Result<PathBuf> {
     let mut path = env::current_dir()?;
     path.push(dir_path);
 

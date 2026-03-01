@@ -1,5 +1,5 @@
 use regex::Regex;
-use std::{error::Error, fmt::format};
+use std::error::Error;
 
 pub fn get_id_from_url(url: &str) -> Result<String, Box<dyn Error>> {
     let re = Regex::new(r"id=([^&]+)").map_err(|e| format!("正则表达式编译失败：{}", e))?;
