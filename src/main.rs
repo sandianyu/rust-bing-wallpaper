@@ -6,36 +6,39 @@ mod utils;
 mod verify_image;
 mod wdbyte;
 
-use std::env;
+use std::fs;
+use std::io;
 use std::path::Path;
-use utils::file::copy_dir_all;
 
-fn copy_image_to_external() -> Result<(), anyhow::Error> {
-    let root_dir = env::current_dir()?;
-    let source = root_dir.join("images");
+fn create_images_folder() -> io::Result<()> {
+    let path: &Path = Path::new("images");
 
-    print!("source dest_dir: {}", source.display());
-    let dist_path = Path::new("E:/wallpaper");
-
-    copy_dir_all(source, dist_path).unwrap();
+    fs::create_dir_all(&path)?;
 
     Ok(())
 }
 
 #[tokio::main]
 async fn main() {
-    tokio::spawn(async {
-        // bimg::download_bimg().await;
-        // wdbyte::download_byte_images().await;
-        daily::download_daily().await;
-        verify_image::delete_imgs_less_than_2k();
-    })
-    .await
-    .unwrap_or_else(|e| {
-        println!("错误：{},", e);
+    let _ = create_images_folder();
+
+    let bimg_task = tokio::spawn(async {
+        bimg::download_bimg().await;
+        verify_image::delete_imgs_less_than_size(100);
     });
 
-    copy_image_to_external().unwrap();
+    // let wdbyte_task = tokio::spawn(async {
+    //     wdbyte::download_byte_images().await;
+    //     verify_image::delete_imgs_less_than_size(100);
+    // });
+
+    let daily_task = tokio::spawn(async {
+        daily::download_daily().await;
+        verify_image::delete_imgs_less_than_size(100);
+    });
+
+    // let _ = tokio::join!(bimg_task, wdbyte_task, daily_task);
+    let _ = tokio::join!(bimg_task, daily_task);
 
     ()
 }

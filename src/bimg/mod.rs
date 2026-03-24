@@ -90,7 +90,7 @@ pub async fn get_all_images() -> Result<ImageResult> {
     Ok(result)
 }
 
-// 下载https://www.bimg.cc壁纸
+// 下载壁纸: https://www.bimg.cc
 pub async fn download_bimg() {
     let downloaded_files = read_files_in_dir(absolute_dir_path("images", None).unwrap()).unwrap();
     let img_result = get_all_images().await.unwrap();

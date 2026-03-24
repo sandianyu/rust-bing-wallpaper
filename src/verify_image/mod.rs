@@ -68,13 +68,15 @@ pub fn verify_image() {
     }
 }
 
-pub fn delete_imgs_less_than_2k() {
+// 删除一些下载失败的图片，目前看来这些图片是少于2k的
+// TODO：优化判断图片是否下载失败的逻辑
+pub fn delete_imgs_less_than_size(size: u64) {
     let files_path = read_files_path_dir(absolute_dir_path("images", None).unwrap());
 
     match files_path {
         Ok(files_path) => {
             for path in files_path {
-                let file_size: u64 = 1024 * 2;
+                let file_size: u64 = 1024 * size;
                 let metadata = fs::metadata(&path);
 
                 match metadata {
