@@ -1,5 +1,4 @@
 {
-  "rust-analyzer.server.path": "",
   "rust-analyzer.checkOnSave.enable": true,
   "rust-analyzer.checkOnSave.command": "check",
   "rust-analyzer.completion.addCallParenthesis": true,

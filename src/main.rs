@@ -1,11 +1,4 @@
-mod bimg;
-mod config;
-mod daily;
-mod download;
-mod utils;
-mod verify_image;
-mod wdbyte;
-
+use rust_bing_wallpaper::{bimg, daily, sync, verify_image};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -39,6 +32,8 @@ async fn main() {
 
     // let _ = tokio::join!(bimg_task, wdbyte_task, daily_task);
     let _ = tokio::join!(bimg_task, daily_task);
+
+    sync::copy_images_to_configured_dir();
 
     ()
 }

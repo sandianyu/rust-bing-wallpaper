@@ -1,7 +1,6 @@
 use crate::download::download_images;
-use crate::utils::{
-    path::absolute_dir_path, read_all_files::read_files_in_dir, url::get_id_from_url,
-};
+use crate::sync::existing_image_names;
+use crate::utils::url::get_id_from_url;
 use anyhow::Result;
 use reqwest;
 use serde::Deserialize;
@@ -92,7 +91,7 @@ pub async fn get_all_images() -> Result<ImageResult> {
 
 // 下载壁纸: https://www.bimg.cc
 pub async fn download_bimg() {
-    let downloaded_files = read_files_in_dir(absolute_dir_path("images", None).unwrap()).unwrap();
+    let downloaded_files = existing_image_names();
     let img_result = get_all_images().await.unwrap();
 
     let mut un_downloaded_links = Vec::new();
